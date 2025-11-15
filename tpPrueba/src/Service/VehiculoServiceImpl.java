@@ -40,9 +40,15 @@ public class VehiculoServiceImpl implements GenericService<Vehiculo> {
      * Valida antes de delegar al DAO.
      */
     @Override
-    public void insertar(Vehiculo v) throws Exception {
-        validateVehiculo(v);
-        vehiculoDAO.insertar(v);
+    public void insertar(Vehiculo v) throws ServiceException {
+        try {
+            validateVehiculo(v);
+            vehiculoDAO.insertar(v);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al insertar vehículo", e);
+        }
     }
 
     /**
@@ -50,46 +56,68 @@ public class VehiculoServiceImpl implements GenericService<Vehiculo> {
      * Verifica ID válido y datos correctos.
      */
     @Override
-    public void actualizar(Vehiculo v) throws Exception {
-        validateVehiculo(v);
+    public void actualizar(Vehiculo v) throws ServiceException {
+        try {
+            validateVehiculo(v);
 
-        if (v.getId() <= 0) {
-            throw new IllegalArgumentException("El ID del vehículo debe ser mayor a 0 para actualizar");
+            if (v.getId() <= 0) {
+                throw new IllegalArgumentException("El ID del vehículo debe ser mayor a 0 para actualizar");
+            }
+
+            vehiculoDAO.actualizar(v);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al actualizar vehículo", e);
         }
-
-        vehiculoDAO.actualizar(v);
     }
 
     /**
      * Elimina lógicamente (soft delete) un vehículo.
      */
     @Override
-    public void eliminar(int id) throws Exception {
-        if (id <= 0) {
-            throw new IllegalArgumentException("El ID debe ser mayor a 0");
-        }
+    public void eliminar(int id) throws ServiceException {
+        try {
+            if (id <= 0) {
+                throw new IllegalArgumentException("El ID debe ser mayor a 0");
+            }
 
-        vehiculoDAO.eliminar(id);
+            vehiculoDAO.eliminar(id);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al eliminar vehículo", e);
+        }
     }
 
     /**
      * Obtiene un vehículo por su ID.
      */
     @Override
-    public Vehiculo getById(int id) throws Exception {
-        if (id <= 0) {
-            throw new IllegalArgumentException("El ID debe ser mayor a 0");
-        }
+    public Vehiculo getById(int id) throws ServiceException {
+        try {
+            if (id <= 0) {
+                throw new IllegalArgumentException("El ID debe ser mayor a 0");
+            }
 
-        return vehiculoDAO.getById(id);
+            return vehiculoDAO.getById(id);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al obtener vehículo por ID", e);
+        }
     }
 
     /**
      * Lista todos los vehículos activos.
      */
     @Override
-    public List<Vehiculo> getAll() throws Exception {
-        return vehiculoDAO.getAll();
+    public List<Vehiculo> getAll() throws ServiceException {
+        try {
+            return vehiculoDAO.getAll();
+        } catch (Exception e) {
+            throw new ServiceException("Error al listar vehículos", e);
+        }
     }
 
     // ================================

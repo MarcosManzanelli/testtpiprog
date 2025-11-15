@@ -4,12 +4,17 @@
 
 package Service;
 
-
 import DAO.SeguroVehicularDAO;
 import Entities.SeguroVehicular;
-import Service.GenericService;
-
+import java.time.LocalDate;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.List;
+
+/**
+ * Servicio de negocio para la entidad SeguroVehicular.
+ * Mejora: maneja excepciones específicas de la capa de servicio
+ * y valida vencimiento (no aceptar fechas pasadas).
+ */
 
 /**
  * Servicio de negocio para la entidad SeguroVehicular.
@@ -37,16 +42,30 @@ public class SeguroVehicularServiceImpl implements GenericService<SeguroVehicula
     // ============================================================
 
     @Override
-    public void insertar(SeguroVehicular s) throws Exception {
-        validateSeguro(s);
+    public void insertar(SeguroVehicular s) throws ServiceException {
+        try {
+            validateSeguro(s);
 
-        // RN-05: un vehículo no puede tener dos seguros
-        SeguroVehicular existente = seguroDAO.getByVehiculoId(s.getIdVehiculo());
-        if (existente != null) {
-            throw new Exception("El vehículo con ID " + s.getIdVehiculo() + " ya tiene un seguro asociado.");
+            // RN-05: un vehículo no puede tener dos seguros
+            SeguroVehicular existente = seguroDAO.getByVehiculoId(s.getIdVehiculo());
+            if (existente != null) {
+                throw new ServiceException("El vehículo con ID " + s.getIdVehiculo() + " ya tiene un seguro asociado.");
+            }
+
+            try {
+                seguroDAO.insertar(s);
+            } catch (SQLIntegrityConstraintViolationException ex) {
+                // Si la BD tiene UNIQUE(idVehiculo), capturamos la violación y la traducimos
+                throw new ServiceException("El vehículo con ID " + s.getIdVehiculo() + " ya tiene un seguro (constraint violation).", ex);
+            }
+
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServiceException("Error al insertar seguro", e);
         }
-
-        seguroDAO.insertar(s);
     }
 
     // ============================================================
@@ -54,14 +73,20 @@ public class SeguroVehicularServiceImpl implements GenericService<SeguroVehicula
     // ============================================================
 
     @Override
-    public void actualizar(SeguroVehicular s) throws Exception {
-        validateSeguro(s);
+    public void actualizar(SeguroVehicular s) throws ServiceException {
+        try {
+            validateSeguro(s);
 
-        if (s.getId() <= 0) {
-            throw new IllegalArgumentException("El ID del seguro debe ser mayor a 0 para actualizar.");
+            if (s.getId() <= 0) {
+                throw new IllegalArgumentException("El ID del seguro debe ser mayor a 0 para actualizar.");
+            }
+
+            seguroDAO.actualizar(s);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al actualizar seguro", e);
         }
-
-        seguroDAO.actualizar(s);
     }
 
     // ============================================================
@@ -69,12 +94,18 @@ public class SeguroVehicularServiceImpl implements GenericService<SeguroVehicula
     // ============================================================
 
     @Override
-    public void eliminar(int id) throws Exception {
-        if (id <= 0) {
-            throw new IllegalArgumentException("El ID debe ser mayor a 0.");
-        }
+    public void eliminar(int id) throws ServiceException {
+        try {
+            if (id <= 0) {
+                throw new IllegalArgumentException("El ID debe ser mayor a 0.");
+            }
 
-        seguroDAO.eliminar(id);
+            seguroDAO.eliminar(id);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al eliminar seguro", e);
+        }
     }
 
     // ============================================================
@@ -82,11 +113,17 @@ public class SeguroVehicularServiceImpl implements GenericService<SeguroVehicula
     // ============================================================
 
     @Override
-    public SeguroVehicular getById(int id) throws Exception {
-        if (id <= 0) {
-            throw new IllegalArgumentException("El ID debe ser mayor a 0.");
+    public SeguroVehicular getById(int id) throws ServiceException {
+        try {
+            if (id <= 0) {
+                throw new IllegalArgumentException("El ID debe ser mayor a 0.");
+            }
+            return seguroDAO.getById(id);
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException(e.getMessage(), e);
+        } catch (Exception e) {
+            throw new ServiceException("Error al obtener seguro por ID", e);
         }
-        return seguroDAO.getById(id);
     }
 
     // ============================================================
@@ -94,8 +131,12 @@ public class SeguroVehicularServiceImpl implements GenericService<SeguroVehicula
     // ============================================================
 
     @Override
-    public List<SeguroVehicular> getAll() throws Exception {
-        return seguroDAO.getAll();
+    public List<SeguroVehicular> getAll() throws ServiceException {
+        try {
+            return seguroDAO.getAll();
+        } catch (Exception e) {
+            throw new ServiceException("Error al listar seguros", e);
+        }
     }
 
     // ============================================================
@@ -121,6 +162,11 @@ public class SeguroVehicularServiceImpl implements GenericService<SeguroVehicula
 
         if (s.getVencimiento() == null) {
             throw new IllegalArgumentException("La fecha de vencimiento es obligatoria.");
+        }
+
+        // Validación: vencimiento no puede ser en el pasado
+        if (s.getVencimiento().isBefore(LocalDate.now().plusDays(1))) {
+            throw new IllegalArgumentException("La fecha de vencimiento debe ser futura.");
         }
 
         if (s.getIdVehiculo() <= 0) {

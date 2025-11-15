@@ -6,11 +6,15 @@ package Service;
 
 import java.util.List;
 
+/**
+ * Interfaz genérica para la capa de servicios.
+ * Reemplaza el uso de "throws Exception" por la excepción de servicio específica.
+ */
 public interface GenericService<T> {
-    void insertar(T entidad) throws Exception;
-    void actualizar(T entidad) throws Exception;
-    void eliminar(int id) throws Exception;
-    T getById(int id) throws Exception;
-    List<T> getAll() throws Exception;
+    void insertar(T entidad) throws ServiceException;
+    void actualizar(T entidad) throws ServiceException;
+    void eliminar(int id) throws ServiceException;
+    T getById(int id) throws ServiceException;
+    List<T> getAll() throws ServiceException;
 }
 
